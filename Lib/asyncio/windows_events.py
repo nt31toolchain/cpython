@@ -899,5 +899,7 @@ class WindowsProactorEventLoopPolicy(events.BaseDefaultEventLoopPolicy):
     _loop_factory = ProactorEventLoop
 
 
-DefaultEventLoopPolicy = WindowsProactorEventLoopPolicy
-EventLoop = ProactorEventLoop
+# The proactor needs Windows Sockets 2 and I/O completion ports, which
+# Windows NT 3.x does not have.
+DefaultEventLoopPolicy = WindowsSelectorEventLoopPolicy
+EventLoop = SelectorEventLoop
