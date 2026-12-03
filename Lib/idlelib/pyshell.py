@@ -50,6 +50,9 @@ use_subprocess = False
 
 HOST = '127.0.0.1' # python execution server on localhost loopback
 PORT = 0  # someday pass in host, port for remote debug capability
+# The execution server needs more than 30 seconds to start on the slow
+# systems that run Windows NT 3.x.
+SUBPROCESS_CONNECT_TIMEOUT = 120
 
 try:  # In case IDLE started with -n.
     eof = 'Ctrl-D (end-of-file)'
@@ -466,7 +469,7 @@ class ModifiedInterpreter(InteractiveInterpreter):
         self.spawn_subprocess()
         #time.sleep(20) # test to simulate GUI not accepting connection
         # Accept the connection from the Python execution server
-        self.rpcclt.listening_sock.settimeout(10)
+        self.rpcclt.listening_sock.settimeout(SUBPROCESS_CONNECT_TIMEOUT)
         try:
             self.rpcclt.accept()
         except TimeoutError:
