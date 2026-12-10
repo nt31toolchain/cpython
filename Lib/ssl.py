@@ -531,6 +531,11 @@ class SSLContext(_SSLContext):
         if sys.platform == "win32":
             for storename in self._windows_cert_stores:
                 self._load_windows_store_certs(storename, purpose)
+            # The CA certificates of Mozilla of the port for Windows NT 3.x:
+            # the system has no store there, and old stores lack newer CAs.
+            bundle = os.path.join(sys.base_prefix, "cacert.pem")
+            if purpose == Purpose.SERVER_AUTH and os.path.isfile(bundle):
+                self.load_verify_locations(bundle)
         self.set_default_verify_paths()
 
     if hasattr(_SSLContext, 'minimum_version'):
