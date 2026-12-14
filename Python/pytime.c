@@ -1038,12 +1038,38 @@ _PyTime_TimeWithInfo(PyTime_t *t, _Py_clock_info_t *info)
 
 
 #ifdef MS_WINDOWS
+#ifdef MS_WINDOWS_NT3
+// Some HALs of Windows NT 3.x have no performance counter: the clock then
+// counts the milliseconds of GetTickCount(), with its wraps carried.
+static int py_win_tick_clock = 0;
+
+static LONGLONG
+py_win_tick_count(void)
+{
+    static DWORD last;
+    static LONGLONG wraps;
+    DWORD now = GetTickCount();
+    if (now < last) {
+        wraps += (LONGLONG)1 << 32;
+    }
+    last = now;
+    return wraps + now;
+}
+#endif
+
 static int
 py_win_perf_counter_frequency(_PyTimeFraction *base, int raise_exc)
 {
     LARGE_INTEGER freq;
+#ifdef MS_WINDOWS_NT3
+    if (!QueryPerformanceFrequency(&freq) || freq.QuadPart < 1) {
+        py_win_tick_clock = 1;
+        freq.QuadPart = 1000;
+    }
+#else
     // Since Windows XP, the function cannot fail.
     (void)QueryPerformanceFrequency(&freq);
+#endif
     LONGLONG frequency = freq.QuadPart;
 
     // Since Windows XP, frequency cannot be zero.
@@ -1081,12 +1107,23 @@ py_get_win_perf_counter(PyTime_t *tp, _Py_clock_info_t *info, int raise_exc)
 
     if (info) {
         info->implementation = "QueryPerformanceCounter()";
+#ifdef MS_WINDOWS_NT3
+        if (py_win_tick_clock) {
+            info->implementation = "GetTickCount()";
+        }
+#endif
         info->resolution = _PyTimeFraction_Resolution(&py_qpc_base);
         info->monotonic = 1;
         info->adjustable = 0;
     }
 
     LARGE_INTEGER now;
+#ifdef MS_WINDOWS_NT3
+    if (py_win_tick_clock) {
+        now.QuadPart = py_win_tick_count();
+    }
+    else
+#endif
     QueryPerformanceCounter(&now);
     LONGLONG ticksll = now.QuadPart;
 
